@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "../../src/App";
 import { STORAGE_KEY, saveTasks } from "../../src/taskStorage";
+import type { Task } from "../../src/tasks";
 
 function addTask(title: string, dueDate = "", tags = "") {
   fireEvent.change(screen.getByLabelText("Title"), { target: { value: title } });
@@ -135,4 +136,43 @@ test("a task added after reopening is kept with the tasks saved before", () => {
     "Fix the shed door",
     "Order seed potatoes",
   ]);
+});
+
+// What the browser does in this tab when another tab of the app saves its tasks.
+function saveInAnotherTab(tasks: Task[]) {
+  saveTasks(tasks);
+  fireEvent(window, new StorageEvent("storage", { key: STORAGE_KEY }));
+}
+
+test("a task saved in another tab is listed here and kept when this tab adds one", () => {
+  const { unmount } = render(<App />);
+
+  saveInAnotherTab([{ title: "Ring the vet about Biscuit", tags: [] }]);
+  expect(listedTasks().map((task) => task.textContent)).toEqual(["Ring the vet about Biscuit"]);
+
+  addTask("Order seed potatoes");
+  unmount();
+  render(<App />);
+
+  expect(listedTasks().map((task) => task.textContent)).toEqual(["Ring the vet about Biscuit", "Order seed potatoes"]);
+});
+
+test("tasks cleared in another tab are cleared here", () => {
+  saveTasks([{ title: "Sort the recycling", tags: [] }]);
+  render(<App />);
+
+  window.localStorage.clear();
+  fireEvent(window, new StorageEvent("storage", { key: null }));
+
+  expect(screen.getByText("No tasks yet")).toBeDefined();
+});
+
+test("a change to another stored value leaves the list as it is", () => {
+  render(<App />);
+  addTask("Sort the recycling");
+
+  window.localStorage.setItem(STORAGE_KEY, "[]");
+  fireEvent(window, new StorageEvent("storage", { key: "another-app.settings" }));
+
+  expect(listedTasks().map((task) => task.textContent)).toEqual(["Sort the recycling"]);
 });

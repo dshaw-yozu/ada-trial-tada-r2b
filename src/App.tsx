@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from "react";
-import { loadTasks, saveTasks } from "./taskStorage";
+import { useEffect, useState, type FormEvent } from "react";
+import { STORAGE_KEY, loadTasks, saveTasks } from "./taskStorage";
 import { createTask, formatDueDate, type Task } from "./tasks";
 
 export function App() {
@@ -7,6 +7,16 @@ export function App() {
   const [title, setTitle] = useState("");
   const [dueDate, setDueDate] = useState("");
   const [tags, setTags] = useState("");
+
+  // Takes up the tasks another tab saves, so a task added here is saved with
+  // them rather than over them. A null key means that tab cleared all storage.
+  useEffect(() => {
+    function reloadTasks(event: StorageEvent) {
+      if (event.key === STORAGE_KEY || event.key === null) setTasks(loadTasks());
+    }
+    window.addEventListener("storage", reloadTasks);
+    return () => window.removeEventListener("storage", reloadTasks);
+  }, []);
 
   function addTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
