@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { downloadTasks } from "./taskExport";
 import { STORAGE_KEY, loadTasks, saveTasks } from "./taskStorage";
 import { createTask, formatDueDate, type Task } from "./tasks";
 
@@ -52,6 +53,9 @@ export function App() {
       </form>
 
       <h2>Tasks</h2>
+      <button type="button" onClick={() => downloadTasks(tasks)}>
+        Export tasks
+      </button>
       {tasks.length === 0 ? (
         <p>No tasks yet</p>
       ) : (
