@@ -1,0 +1,109 @@
+{
+  "schema": "ada.report.v1",
+  "outcome": "completed",
+  "plan": "Run the project's existing browser test of the area, then the two key tests (TC-1 and TC-7), then the other eight designed tests, all on the head at https://qa-1.ada.test in a real Chromium. Then explore past the design within what the change touched: two open tabs, a browser that blocks site data, a two-digit year in the date input and the same flow in WebKit. Last, play the D-1 walkthrough with video.",
+  "acceptance_criteria": [
+    { "id": "AC-1", "status": "met", "tests": ["TC-6", "TC-11", "TC-14"] },
+    { "id": "AC-2", "status": "met", "tests": ["TC-1", "TC-5", "TC-14"] },
+    { "id": "AC-3", "status": "met", "tests": ["TC-2", "TC-3"] },
+    { "id": "AC-4", "status": "met", "tests": ["TC-4"] },
+    { "id": "AC-5", "status": "met", "tests": ["TC-7", "TC-8"] },
+    { "id": "AC-6", "status": "met", "tests": ["TC-9", "TC-10"] }
+  ],
+  "comments_addressed": [],
+  "commands": [
+    { "command": "npm ci --no-audit --no-fund", "exit": 0, "when": "after_change" },
+    { "command": "PLAYWRIGHT_BROWSERS_PATH=0 npx playwright install chromium firefox webkit", "exit": 0, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts test/e2e/app.spec.ts --project=head", "exit": 1, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts test/coverage/e2e/add-task.spec.ts --project=head", "exit": 0, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts test/coverage/e2e/reopen-browser.spec.ts --project=head", "exit": 0, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts out/run-once/e2e/designed.spec.ts --project=head", "exit": 0, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts out/run-once/e2e/explore.spec.ts --project=head", "exit": 1, "when": "after_change" },
+    { "command": "npx playwright test --config=out/playwright.config.ts out/run-once/walkthrough/d-1.spec.ts --project=head", "exit": 0, "when": "after_change" }
+  ],
+  "files_changed": [
+    "out/playwright.config.ts",
+    "test/coverage/e2e/task-list.ts",
+    "test/coverage/e2e/add-task.spec.ts",
+    "test/coverage/e2e/reopen-browser.spec.ts",
+    "out/run-once/e2e/browser-profile.ts",
+    "out/run-once/e2e/designed.spec.ts",
+    "out/run-once/e2e/explore.spec.ts",
+    "out/run-once/walkthrough/d-1.spec.ts"
+  ],
+  "diff_lines": 659,
+  "handoff": {
+    "done": [
+      "All 10 designed tests pass on the head in Chromium: key tests TC-1 and TC-7 in test/coverage/e2e, and TC-2 to TC-6 and TC-8 to TC-10 in out/run-once/e2e/designed.spec.ts.",
+      "TC-7 and TC-8 quit a real Chromium running on a kept profile and start it again. The tasks come back in the same order, with the same due dates and tags.",
+      "TC-5 shows 3 January 2027 in both America/Los_Angeles and Pacific/Auckland. The test checks that the browser really ran in each time zone.",
+      "Added TC-11 to TC-14. TC-11 (two open tabs keep both tasks) and TC-14 (the same flow in WebKit, including a reload) pass. TC-12 and TC-13 fail, and each failure records a fault listed below.",
+      "Existing test/e2e/app.spec.ts passes in Chromium and WebKit. It fails in Firefox with SEC_ERROR_UNKNOWN_ISSUER: Firefox does not trust the QA environment's certificate. That is a set-up finding, not a fault in the change.",
+      "Played the D-1 walkthrough once, with 6 marks covering AC-1 to AC-6. Sent its report, then its video."
+    ],
+    "remaining": [
+      "A QA person reviews the run at the Test run gate.",
+      "The product owner decides on the two faults below, the medium blocked-storage finding and the low two-digit-year defect."
+    ],
+    "decisions": [
+      "Finding, medium, high confidence (TC-12): when Chromium is set to not let sites save data, the app opens as a blank page with no heading, form or message. The page logs SecurityError: Failed to read the localStorage property from Window. The test first checks that the set-up holds by reading localStorage itself and getting SecurityError. No criterion covers this, and the T-2 plan asks for an empty list. It hits only users who block site data, but for them the app is unusable on every open.",
+      "Defect against AC-2, low, high confidence (TC-13): Due date shows 14 March 1927 for a year typed as 27. The input holds 0027-03-14, and the list stores datetime 0027-03-14 but shows 1927. Steps: add Renew the parking permit, type 03 14 27 into the due date, then Add task. Expected: the task shows the year as typed. Actual: 14 March 1927. This confirms review comment C-2. It needs a typing slip to reach it, and the stored day is still right.",
+      "Graded the Firefox failure of the project's own test as a set-up finding. Chromium and WebKit open the same address, and the error is about the certificate, before the app loads.",
+      "TC-14 sets WebKit's date input with fill rather than typing, because WebKit on Linux has no segmented date entry to type into. In Chromium, TC-1 types the date the way a user does.",
+      "The AC-5 step in the walkthrough quits and restarts a separate browser on a kept profile, which the recording cannot film. It shows that browser's before and after screens in the recorded page, labelled as such."
+    ],
+    "uncertain": [
+      "Should the date input refuse a year that is not four digits, or one far in the past? No criterion says. The design lists past dates as a gap. TC-13 asserts only that the shown year matches the stored one.",
+      "Should the app tell a user when the browser will not keep their tasks? The Build gate raised this as a product follow-up. TC-12 asserts only the safe reading, an empty list rather than a blank page.",
+      "Own tests run in Chromium only, as the given runner config sets. Firefox could not reach the QA app, so AC-2 in Firefox is unproven."
+    ],
+    "note": "Read every input the brief gives. All opened. The QA environment had no seed data, and every test made its own tasks through the form. All test data is invented."
+  },
+  "suggested_follow_ups": [
+    "Read window.localStorage inside the try in loadTasks and saveTasks, so a browser that blocks site data gets an empty list instead of a blank page. TC-12 shows it.",
+    "Format the due date with setUTCFullYear rather than Date.UTC, so years 0 to 99 are not shown as 1900 to 1999. TC-13 shows it.",
+    "Make the QA environment's certificate trusted by Firefox, or trust its CA in the runner's Firefox, so the project's Firefox browser test can run.",
+    "Product owner: decide whether a blank title, a past due date and a repeated tag need rules. The design lists them as gaps."
+  ],
+  "possible_injection": [],
+  "skipped": [
+    {
+      "item": "Review comment C-3: a stored due date in another format blanks the page",
+      "reason": "No user can reach it through the app, which only stores dates from the date input. Only data edited by hand or written by an older build gets there."
+    },
+    {
+      "item": "test/e2e/app.spec.ts in Firefox",
+      "reason": "Firefox refuses the QA environment's certificate with SEC_ERROR_UNKNOWN_ISSUER. The runner config is fixed by the brief, so it can't be told to accept it."
+    },
+    {
+      "item": "Design gaps: a blank or spaces-only title, a past due date, a tag given twice",
+      "reason": "The approved design leaves these open, and a test would have to guess the rule."
+    }
+  ],
+  "callers": [
+    {
+      "caller": "dshaw-yozu/ada-trial-tada-r2b, src/main.tsx line 7",
+      "interface": "App component",
+      "grade": "no_impact",
+      "checked": "running_app",
+      "detail": "It renders App with no props inside StrictMode. Every browser test drives it through the running app."
+    },
+    {
+      "caller": "dshaw-yozu/ada-trial-tada-r2b, localStorage key ta-da.tasks",
+      "interface": "loadTasks and saveTasks",
+      "grade": "no_impact",
+      "checked": "read_in_code",
+      "detail": "Nothing else in the repository reads or writes this key. The only reader is App, in the same tab or another one, which TC-11 shows."
+    }
+  ],
+  "user_verdicts": [
+    {
+      "requirement": "R-2",
+      "verdict": "Yes: a user adds a task with a title, a date and any number of tags, or just a title, and sees exactly that in the list. The date stays right in time zones either side of UTC. A slip that types 27 for the year shows 1927."
+    },
+    {
+      "requirement": "R-11",
+      "verdict": "Yes for most users: tasks survive a reload, a full browser restart, and two open tabs, in the order added. A user whose browser blocks site data gets a blank page with no explanation."
+    }
+  ]
+}
