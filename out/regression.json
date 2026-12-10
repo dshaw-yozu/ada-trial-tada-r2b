@@ -1,0 +1,29 @@
+{
+  "schema": "ada.regression.v1",
+  "decision": "add",
+  "reason": "One browser test earns a lasting place: add a task with a due date and tags plus a title-only task, then find both in a new tab. Unit tests already cover the rest of D-1 at a lower level.",
+  "tests": [
+    {
+      "path": "test/e2e/app.spec.ts",
+      "title": "added tasks are listed with their due date and tags, and are still there in a new tab",
+      "change": "added",
+      "tags": [
+        "@D-1"
+      ],
+      "reason": "Guards the key journeys of R-2 and R-11 in a real browser. It runs west of UTC to catch a due date a day early, which UTC-only unit CI misses (C-4). A new tab catches tasks kept only per tab."
+    },
+    {
+      "path": "test/e2e/app.spec.ts",
+      "title": "the app opens on its heading",
+      "change": "kept",
+      "tags": [],
+      "reason": "Still checks that the page Build rewrote opens and shows its heading. Unchanged."
+    }
+  ],
+  "blast_radius": [
+    {
+      "path": "test/e2e/app.spec.ts",
+      "reason": "The project's only browser test file. It opens the page that src/App.tsx renders, and the new test lives in it."
+    }
+  ]
+}
