@@ -51,4 +51,12 @@ describe("formatDueDate", () => {
   test("shows the first day of a year as that day, not the day before", () => {
     expect(formatDueDate("2027-01-01")).toBe("1 January 2027");
   });
+
+  test.each([
+    ["0027-03-14", "14 March 27"],
+    ["0099-12-31", "31 December 99"],
+    ["0001-01-01", "1 January 1"],
+  ])("shows a year below 100 as the year it is, so %s shows as %s", (dueDate, shown) => {
+    expect(formatDueDate(dueDate)).toBe(shown);
+  });
 });

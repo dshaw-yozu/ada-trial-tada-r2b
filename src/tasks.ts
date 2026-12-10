@@ -25,7 +25,10 @@ export function createTask(title: string, dueDate: string, tags: string): Task |
 // Formats the day in UTC so the shown day never shifts with the browser's time zone.
 export function formatDueDate(dueDate: string): string {
   const [year, month, day] = dueDate.split("-").map(Number);
+  // Set the year on its own: Date.UTC reads years 0 to 99 as 1900 to 1999.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(
-    new Date(Date.UTC(year, month - 1, day)),
+    date,
   );
 }

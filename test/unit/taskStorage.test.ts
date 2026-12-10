@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { STORAGE_KEY, loadTasks, saveTasks } from "../../src/taskStorage";
 import type { Task } from "../../src/tasks";
 
@@ -23,6 +23,18 @@ function refusingStorage(): Storage {
 beforeEach(() => {
   window.localStorage.clear();
 });
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+// What a browser does when it is set to block sites from saving data: even
+// reading window.localStorage throws.
+function blockStorage() {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Access is denied for this document.", "SecurityError");
+  });
+}
 
 describe("loadTasks", () => {
   test("gives no tasks when nothing is stored", () => {
@@ -58,6 +70,12 @@ describe("loadTasks", () => {
   test("gives no tasks when the browser refuses to read storage", () => {
     expect(loadTasks(refusingStorage())).toEqual([]);
   });
+
+  test("gives no tasks when the browser blocks the page from its storage", () => {
+    blockStorage();
+
+    expect(loadTasks()).toEqual([]);
+  });
 });
 
 describe("saveTasks", () => {
@@ -70,5 +88,11 @@ describe("saveTasks", () => {
 
   test("does not throw when the browser refuses to store", () => {
     expect(() => saveTasks(tasks, refusingStorage())).not.toThrow();
+  });
+
+  test("does not throw when the browser blocks the page from its storage", () => {
+    blockStorage();
+
+    expect(() => saveTasks(tasks)).not.toThrow();
   });
 });

@@ -14,10 +14,11 @@ function isTask(value: unknown): value is Task {
 }
 
 // Returns the saved tasks in the order they were saved, or none when nothing
-// readable is stored.
-export function loadTasks(storage: Storage = window.localStorage): Task[] {
+// readable is stored. Storage is looked up inside the try, since a browser that
+// blocks sites from saving data throws on reading window.localStorage itself.
+export function loadTasks(storage?: Storage): Task[] {
   try {
-    const stored = storage.getItem(STORAGE_KEY);
+    const stored = (storage ?? window.localStorage).getItem(STORAGE_KEY);
     if (stored === null) return [];
     const tasks: unknown = JSON.parse(stored);
     return Array.isArray(tasks) && tasks.every(isTask) ? tasks : [];
@@ -28,9 +29,9 @@ export function loadTasks(storage: Storage = window.localStorage): Task[] {
 
 // Keeps the page working when the browser refuses to store them, such as when
 // storage is full or turned off: the tasks then last only until the page closes.
-export function saveTasks(tasks: Task[], storage: Storage = window.localStorage): void {
+export function saveTasks(tasks: Task[], storage?: Storage): void {
   try {
-    storage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+    (storage ?? window.localStorage).setItem(STORAGE_KEY, JSON.stringify(tasks));
   } catch {
     // Nothing more to do: the list on screen is still right.
   }
