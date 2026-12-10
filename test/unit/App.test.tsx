@@ -224,3 +224,67 @@ test.each(["14/03/2027", "2027-02-31", "next Tuesday", "275761-01-01"])(
     expect(within(shed).getByText("9 May 2027")).toBeDefined();
   },
 );
+
+// Clicks Export tasks and gives back the tasks the saved file holds.
+async function exportTasksFromApp(): Promise<unknown> {
+  const files: Blob[] = [];
+  vi.spyOn(URL, "createObjectURL").mockImplementation((file) => {
+    files.push(file as Blob);
+    return "blob:http://localhost/tasks";
+  });
+  vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+
+  fireEvent.click(screen.getByRole("button", { name: "Export tasks" }));
+
+  expect(click).toHaveBeenCalledTimes(1);
+  expect(files).toHaveLength(1);
+  return JSON.parse(await files[0].text());
+}
+
+test("exporting saves every task to a file, in list order, with its due date and tags", async () => {
+  saveTasks([
+    { title: "Sort the recycling", tags: [] },
+    { title: "Fix the shed door", dueDate: "2027-05-09", tags: ["diy"] },
+  ]);
+  render(<App />);
+  addTask("Return library books to Elmfield branch", "2027-03-14", "errands, books");
+
+  expect(await exportTasksFromApp()).toEqual([
+    { title: "Sort the recycling", tags: [] },
+    { title: "Fix the shed door", dueDate: "2027-05-09", tags: ["diy"] },
+    { title: "Return library books to Elmfield branch", dueDate: "2027-03-14", tags: ["errands", "books"] },
+  ]);
+});
+
+test("exporting with no tasks saves a file with an empty list", async () => {
+  render(<App />);
+
+  expect(await exportTasksFromApp()).toEqual([]);
+});
+
+test("exporting includes a task another tab saved", async () => {
+  render(<App />);
+  addTask("Order seed potatoes");
+  saveInAnotherTab([
+    { title: "Order seed potatoes", tags: [] },
+    { title: "Ring the vet about Biscuit", tags: ["pets"] },
+  ]);
+
+  expect(await exportTasksFromApp()).toEqual([
+    { title: "Order seed potatoes", tags: [] },
+    { title: "Ring the vet about Biscuit", tags: ["pets"] },
+  ]);
+});
+
+test("with storage blocked, exporting saves the tasks added since the page opened", async () => {
+  blockStorage();
+  render(<App />);
+  addTask("Order seed potatoes", "", "garden");
+  addTask("Sort the recycling");
+
+  expect(await exportTasksFromApp()).toEqual([
+    { title: "Order seed potatoes", tags: ["garden"] },
+    { title: "Sort the recycling", tags: [] },
+  ]);
+});
