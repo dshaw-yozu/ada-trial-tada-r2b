@@ -208,3 +208,19 @@ test("a due date with a two-digit year shows that year, not one in the 1900s", (
   const [task] = listedTasks();
   expect(within(task).getByText("14 March 27").getAttribute("datetime")).toBe("0027-03-14");
 });
+
+test.each(["14/03/2027", "2027-02-31", "next Tuesday", "275761-01-01"])(
+  "a stored due date that is not a real day, %s, shows as stored and the page still opens",
+  (dueDate) => {
+    saveTasks([
+      { title: "Sort the recycling", dueDate, tags: [] },
+      { title: "Fix the shed door", dueDate: "2027-05-09", tags: [] },
+    ]);
+    render(<App />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Ta-Da tasks" })).toBeDefined();
+    const [recycling, shed] = listedTasks();
+    expect(within(recycling).getByText(dueDate).getAttribute("datetime")).toBe(dueDate);
+    expect(within(shed).getByText("9 May 2027")).toBeDefined();
+  },
+);
