@@ -1,9 +1,138 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, expect, test } from "vitest";
 import { App } from "../../src/App";
+import { STORAGE_KEY, saveTasks } from "../../src/taskStorage";
+
+function addTask(title: string, dueDate = "", tags = "") {
+  fireEvent.change(screen.getByLabelText("Title"), { target: { value: title } });
+  fireEvent.change(screen.getByLabelText(/Due date/), { target: { value: dueDate } });
+  fireEvent.change(screen.getByRole("textbox", { name: /Tags/ }), { target: { value: tags } });
+  fireEvent.click(screen.getByRole("button", { name: "Add task" }));
+}
+
+// Each task's own item, leaving out the items of its tag list.
+function listedTasks() {
+  return Array.from(screen.getByRole("list", { name: "Tasks" }).children) as HTMLElement[];
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+});
 
 test("the app shows its name as the page's heading", () => {
   render(<App />);
 
   expect(screen.getByRole("heading", { level: 1, name: "Ta-Da tasks" })).toBeDefined();
+});
+
+test("with no tasks the list shows a short message", () => {
+  render(<App />);
+
+  expect(screen.getByText("No tasks yet")).toBeDefined();
+  expect(screen.queryByRole("list", { name: "Tasks" })).toBeNull();
+});
+
+test("a task added with a title, a due date and tags shows all three", () => {
+  render(<App />);
+
+  addTask("Return library books to Elmfield branch", "2027-03-14", "errands, books");
+
+  const [task] = listedTasks();
+  expect(within(task).getByText("Return library books to Elmfield branch")).toBeDefined();
+  expect(within(task).getByText("14 March 2027")).toBeDefined();
+  const tags = within(within(task).getByRole("list", { name: "Tags" })).getAllByRole("listitem");
+  expect(tags.map((tag) => tag.textContent)).toEqual(["errands", "books"]);
+  expect(screen.queryByText("No tasks yet")).toBeNull();
+});
+
+test("a task added with only a title is listed with no due date and no tags", () => {
+  render(<App />);
+
+  addTask("Call the plumber about the boiler");
+
+  const [task] = listedTasks();
+  expect(task.textContent).toBe("Call the plumber about the boiler");
+  expect(within(task).queryByRole("list", { name: "Tags" })).toBeNull();
+});
+
+test("each task shows every tag it was given, and only those", () => {
+  render(<App />);
+
+  addTask("Plan the allotment layout", "", "garden, spring");
+  addTask("Pack for the Lakeside trip", "", "travel, packing, camping, weekend, family");
+
+  const tagsOf = (task: HTMLElement) =>
+    within(within(task).getByRole("list", { name: "Tags" }))
+      .getAllByRole("listitem")
+      .map((tag) => tag.textContent);
+  const [allotment, trip] = listedTasks();
+  expect(tagsOf(allotment)).toEqual(["garden", "spring"]);
+  expect(tagsOf(trip)).toEqual(["travel", "packing", "camping", "weekend", "family"]);
+});
+
+test("tasks are listed in the order they were added", () => {
+  render(<App />);
+
+  addTask("Water the tomatoes");
+  addTask("Buy birthday card for Wren");
+  addTask("Answer the Allotment Society email");
+
+  expect(listedTasks().map((task) => task.textContent)).toEqual([
+    "Water the tomatoes",
+    "Buy birthday card for Wren",
+    "Answer the Allotment Society email",
+  ]);
+});
+
+test("a blank title adds no task", () => {
+  render(<App />);
+
+  addTask("   ", "2027-03-14", "errands");
+
+  expect(screen.getByText("No tasks yet")).toBeDefined();
+  expect(window.localStorage.getItem(STORAGE_KEY)).toBeNull();
+});
+
+test("the form is cleared after a task is added", () => {
+  render(<App />);
+
+  addTask("Fix the shed door", "2027-05-09", "diy");
+
+  expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe("");
+  expect((screen.getByLabelText(/Due date/) as HTMLInputElement).value).toBe("");
+  expect((screen.getByRole("textbox", { name: /Tags/ }) as HTMLInputElement).value).toBe("");
+});
+
+test("added tasks are still listed, in order, when the app opens again", () => {
+  const { unmount } = render(<App />);
+  addTask("Book the bike service at Spokes and Co", "2027-04-21", "bike, maintenance");
+  addTask("Sort the recycling");
+  unmount();
+
+  render(<App />);
+
+  const [bike, recycling] = listedTasks();
+  expect(within(bike).getByText("Book the bike service at Spokes and Co")).toBeDefined();
+  expect(within(bike).getByText("21 April 2027")).toBeDefined();
+  expect(within(bike).getByText("bike")).toBeDefined();
+  expect(within(bike).getByText("maintenance")).toBeDefined();
+  expect(recycling.textContent).toBe("Sort the recycling");
+});
+
+test("a task added after reopening is kept with the tasks saved before", () => {
+  saveTasks([
+    { title: "Sort the recycling", tags: [] },
+    { title: "Fix the shed door", tags: [] },
+  ]);
+  const { unmount } = render(<App />);
+  addTask("Order seed potatoes");
+  unmount();
+
+  render(<App />);
+
+  expect(listedTasks().map((task) => task.textContent)).toEqual([
+    "Sort the recycling",
+    "Fix the shed door",
+    "Order seed potatoes",
+  ]);
 });
