@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../../src/App";
 import { STORAGE_KEY, saveTasks } from "../../src/taskStorage";
 import type { Task } from "../../src/tasks";
@@ -175,4 +175,36 @@ test("a change to another stored value leaves the list as it is", () => {
   fireEvent(window, new StorageEvent("storage", { key: "another-app.settings" }));
 
   expect(listedTasks().map((task) => task.textContent)).toEqual(["Sort the recycling"]);
+});
+
+// What a browser does when it is set to block sites from saving data.
+function blockStorage() {
+  vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+    throw new DOMException("Access is denied for this document.", "SecurityError");
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+test("with storage blocked the app opens with no tasks and still lists a task added", () => {
+  blockStorage();
+  render(<App />);
+
+  expect(screen.getByRole("heading", { level: 1, name: "Ta-Da tasks" })).toBeDefined();
+  expect(screen.getByText("No tasks yet")).toBeDefined();
+
+  addTask("Order seed potatoes");
+
+  expect(listedTasks().map((task) => task.textContent)).toEqual(["Order seed potatoes"]);
+});
+
+test("a due date with a two-digit year shows that year, not one in the 1900s", () => {
+  render(<App />);
+
+  addTask("Renew the parking permit", "0027-03-14");
+
+  const [task] = listedTasks();
+  expect(within(task).getByText("14 March 27").getAttribute("datetime")).toBe("0027-03-14");
 });
